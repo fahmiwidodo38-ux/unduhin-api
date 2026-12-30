@@ -79,11 +79,14 @@ def download(
             ],
             "quiet": True,
         }
-    else:
+  else:
         max_h = quality.replace("p", "") if quality.replace("p", "").isdigit() else "720"
         ydl_opts = {
-            "format": f"bv*[height<={max_h}]+ba/b[height<={max_h}]/b",
+            "format": f"bv*[height<={max_h}][ext=mp4]+ba[ext=m4a]/bv*[height<={max_h}]+ba/b[height<={max_h}]/b",
             "merge_output_format": "mp4",
+            "postprocessor_args": {
+                "merger": ["-c:v", "copy", "-c:a", "aac"],
+            },
             "outtmpl": outtmpl,
             "quiet": True,
         }
