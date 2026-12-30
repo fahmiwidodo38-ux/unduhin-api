@@ -82,13 +82,13 @@ def download(
     else:
         max_h = quality.replace("p", "") if quality.replace("p", "").isdigit() else "720"
         ydl_opts = {
-            "format": f"bestvideo[height<={max_h}]+bestaudio/best[height<={max_h}]/best",
+            "format": f"bv*[height<={max_h}]+ba/b[height<={max_h}]/b",
             "merge_output_format": "mp4",
             "outtmpl": outtmpl,
             "quiet": True,
         }
 
-    ydl_opts["extractor_args"] = {"youtube": {"player_client": ["android", "tv", "web"]}}
+   
 
     if cookie_file:
         ydl_opts["cookiefile"] = cookie_file
