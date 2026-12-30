@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,7 +9,6 @@ import yt_dlp
 
 app = FastAPI()
 
-# Izinkan frontend GitHub Pages mengakses API ini
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -16,14 +16,26 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+def get_cookie_file():
+    cookies_text = os.getenv("YOUTUBE_COOKIES")
+    if not cookies_text:
+        return None
+    tmp = tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False, encoding="utf-8")
+    tmp.write(cookies_text)
+    tmp.close()
+    return tmp.name
+
 @app.get("/")
 def home():
     return {"status": "ok", "message": "Unduhin API aktif"}
 
 @app.get("/info")
 def get_info(url: str = Query(...)):
+    cookie_file = get_cookie_file()
     try:
         ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+        if cookie_file:
+            ydl_opts["cookiefile"] = cookie_file
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(url, download=False)
             return {
@@ -34,6 +46,9 @@ def get_info(url: str = Query(...)):
             }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+    finally:
+        if cookie_file and os.path.exists(cookie_file):
+            os.remove(cookie_file)
 
 @app.get("/download")
 def download(
@@ -43,6 +58,7 @@ def download(
 ):
     tmpdir = tempfile.mkdtemp()
     outtmpl = os.path.join(tmpdir, "%(title).80s.%(ext)s")
+    cookie_file = get_cookie_file()
 
     if format_type == "mp3":
         ydl_opts = {
@@ -66,6 +82,9 @@ def download(
             "quiet": True,
         }
 
+    if cookie_file:
+        ydl_opts["cookiefile"] = cookie_file
+
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
@@ -76,8 +95,9 @@ def download(
         filepath = os.path.join(tmpdir, files[0])
 
         def cleanup():
-            import shutil
             shutil.rmtree(tmpdir, ignore_errors=True)
+            if cookie_file and os.path.exists(cookie_file):
+                os.remove(cookie_file)
 
         return FileResponse(
             filepath,
@@ -85,6 +105,7 @@ def download(
             background=BackgroundTask(cleanup),
         )
     except Exception as e:
-        import shutil
         shutil.rmtree(tmpdir, ignore_errors=True)
+        if cookie_file and os.path.exists(cookie_file):
+            os.remove(cookie_file)
         raise HTTPException(status_code=400, detail=str(e))
