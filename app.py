@@ -33,7 +33,13 @@ def home():
 def get_info(url: str = Query(...)):
     cookie_file = get_cookie_file()
     try:
-        ydl_opts = {"quiet": True, "no_warnings": True, "skip_download": True}
+        ydl_opts = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "ignore_no_formats_error": True,
+            "extract_flat": False,
+        }
         if cookie_file:
             ydl_opts["cookiefile"] = cookie_file
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -76,11 +82,13 @@ def download(
     else:
         max_h = quality.replace("p", "") if quality.replace("p", "").isdigit() else "720"
         ydl_opts = {
-            "format": f"bestvideo[height<={max_h}][ext=mp4]+bestaudio[ext=m4a]/best[height<={max_h}][ext=mp4]/best",
+            "format": f"bestvideo[height<={max_h}]+bestaudio/best[height<={max_h}]/best",
             "merge_output_format": "mp4",
             "outtmpl": outtmpl,
             "quiet": True,
         }
+
+    ydl_opts["extractor_args"] = {"youtube": {"player_client": ["android", "tv", "web"]}}
 
     if cookie_file:
         ydl_opts["cookiefile"] = cookie_file
